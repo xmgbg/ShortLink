@@ -15,30 +15,19 @@
  * limitations under the License.
  */
 
-package com.nageoffer.shortlink.project.mq.producer;
+package com.nageoffer.shortlink.project.mq;
 
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.stereotype.Component;
-
-import java.util.Map;
-
-import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.SHORT_LINK_STATS_STREAM_TOPIC_KEY;
+import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
 
 /**
- * 短链接监控状态保存消息队列生产者
+ * 短链接统计消息生产者接口层
  */
-@Component
-@RequiredArgsConstructor
-public class ShortLinkStatsSaveProducer {
-
-    private final StringRedisTemplate stringRedisTemplate;
+public interface ShortLinkStatsProducer {
 
     /**
-     * 发送延迟消费短链接统计
+     * 发送短链接访问统计消息
+     *
+     * @param statsRecord 短链接访问统计记录
      */
-    public void send(Map<String, String> producerMap) {
-        stringRedisTemplate.opsForStream().add(SHORT_LINK_STATS_STREAM_TOPIC_KEY, producerMap);
-    }
+    void send(ShortLinkStatsRecordDTO statsRecord);
 }
