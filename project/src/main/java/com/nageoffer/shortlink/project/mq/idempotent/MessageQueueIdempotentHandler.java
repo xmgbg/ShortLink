@@ -36,6 +36,18 @@ public class MessageQueueIdempotentHandler {
     private static final String IDEMPOTENT_KEY_PREFIX = "short-link:idempotent:";
 
     /**
+     * 消息消费占位有效时间，单位：分钟
+     * 只需覆盖消费失败后的重试窗口，过期后允许重新消费
+     */
+    private static final long MESSAGE_CONSUMING_VALID_TIME = 10L;
+
+    /**
+     * 消息消费完成有效时间，单位：小时
+     * 覆盖重复投递、死信重放的去重窗口
+     */
+    private static final long MESSAGE_ACCOMPLISH_VALID_TIME = 24L;
+
+    /**
      * 判断当前消息是否消费过
      *
      * @param messageId 消息唯一标识
@@ -43,7 +55,7 @@ public class MessageQueueIdempotentHandler {
      */
     public boolean isMessageBeingConsumed(String messageId) {
         String key = IDEMPOTENT_KEY_PREFIX + messageId;
-        return Boolean.FALSE.equals(stringRedisTemplate.opsForValue().setIfAbsent(key, "0", 2, TimeUnit.MINUTES));
+        return Boolean.FALSE.equals(stringRedisTemplate.opsForValue().setIfAbsent(key, "0", MESSAGE_CONSUMING_VALID_TIME, TimeUnit.MINUTES));
     }
 
     /**
@@ -64,7 +76,7 @@ public class MessageQueueIdempotentHandler {
      */
     public void setAccomplish(String messageId) {
         String key = IDEMPOTENT_KEY_PREFIX + messageId;
-        stringRedisTemplate.opsForValue().set(key, "1", 2, TimeUnit.MINUTES);
+        stringRedisTemplate.opsForValue().set(key, "1", MESSAGE_ACCOMPLISH_VALID_TIME, TimeUnit.HOURS);
     }
 
     /**
