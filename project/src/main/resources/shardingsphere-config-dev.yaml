@@ -5,6 +5,9 @@ dataSources:
     jdbcUrl: ${SHORTLINK_DB_URL}
     username: ${SHORTLINK_DB_USERNAME}
     password: ${SHORTLINK_DB_PASSWORD}
+    # 连接池上限需大于消费线程数与 Web 线程数之和，避免并发消费时排队等连接
+    maxPoolSize: 24
+    minPoolSize: 4
 
 rules:
   - !SHARDING

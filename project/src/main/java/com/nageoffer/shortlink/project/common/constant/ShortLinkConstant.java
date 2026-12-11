@@ -31,4 +31,19 @@ public class ShortLinkConstant {
      * 高德获取地区接口地址
      */
     public static final String AMAP_REMOTE_URL = "https://restapi.amap.com/v3/ip";
+
+    /**
+     * 高德获取地区成功返回码
+     */
+    public static final String AMAP_INFO_CODE_SUCCESS = "10000";
+
+    /**
+     * 地域信息缓存有效时间，默认一天
+     */
+    public static final long LOCALE_STATS_CACHE_VALID_TIME = 86400000L;
+
+    /**
+     * 地域信息解析失败缓存有效时间，默认五分钟
+     */
+    public static final long LOCALE_STATS_CACHE_FAIL_VALID_TIME = 300000L;
 }

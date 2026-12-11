@@ -58,6 +58,11 @@ public class RedisKeyConstant {
     public static final String SHORT_LINK_STATS_UIP_KEY = "short-link:stats:uip:";
 
     /**
+     * 短链接统计获取地域信息缓存标识
+     */
+    public static final String SHORT_LINK_STATS_LOCALE_KEY = "short-link:stats:locale:";
+
+    /**
      * 短链接监控消息保存队列 Topic 缓存标识
      */
     public static final String SHORT_LINK_STATS_STREAM_TOPIC_KEY = "short-link:stats-stream";
