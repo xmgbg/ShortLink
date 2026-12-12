@@ -1,0 +1,2 @@
+org.springframework.boot.autoconfigure.AutoConfigurationImportFilter=\
+com.nageoffer.shortlink.project.config.StatsMqAutoConfigurationFilter
