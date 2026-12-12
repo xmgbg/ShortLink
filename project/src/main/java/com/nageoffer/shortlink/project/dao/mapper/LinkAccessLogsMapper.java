@@ -36,6 +36,9 @@ import java.util.Map;
  */
 public interface LinkAccessLogsMapper extends BaseMapper<LinkAccessLogsDO> {
 
+    @Select("SELECT full_short_url FROM t_link_access_logs WHERE event_key = #{eventKey}")
+    String findUrlByEventKey(@Param("eventKey") String eventKey);
+
     /**
      * 根据短链接获取指定日期内高频访问IP数据
      */

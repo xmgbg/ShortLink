@@ -44,6 +44,7 @@ import com.nageoffer.shortlink.project.dao.mapper.ShortLinkMapper;
 import com.nageoffer.shortlink.project.dto.biz.LocaleStatsDTO;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,13 +69,41 @@ public class ShortLinkStatsPersistenceService {
     private final LinkStatsTodayMapper linkStatsTodayMapper;
 
     @Transactional(rollbackFor = Exception.class)
-    public void saveStats(ShortLinkStatsRecordDTO statsRecord, LocaleStatsDTO localeStatsDTO) {
+    public boolean saveStats(ShortLinkStatsRecordDTO statsRecord, LocaleStatsDTO localeStatsDTO) {
         String fullShortUrl = statsRecord.getFullShortUrl();
+        String eventKey = statsRecord.getKeys();
+        if (StrUtil.hasBlank(eventKey, fullShortUrl) || statsRecord.getCurrentDate() == null) {
+            throw new IllegalArgumentException("访问统计缺少事件标识、短链或访问时间");
+        }
+        Date currentDate = statsRecord.getCurrentDate();
+        String actualProvince = localeStatsDTO == null ? "未知" : localeStatsDTO.getProvince();
+        String actualCity = localeStatsDTO == null ? "未知" : localeStatsDTO.getCity();
+        LinkAccessLogsDO linkAccessLogsDO = LinkAccessLogsDO.builder()
+                .eventKey(eventKey)
+                .user(statsRecord.getUv())
+                .ip(statsRecord.getRemoteAddr())
+                .browser(statsRecord.getBrowser())
+                .os(statsRecord.getOs())
+                .network(statsRecord.getNetwork())
+                .device(statsRecord.getDevice())
+                .locale(StrUtil.join("-", "中国", actualProvince, actualCity))
+                .fullShortUrl(fullShortUrl)
+                .build();
+        linkAccessLogsDO.setCreateTime(currentDate);
+        try {
+            linkAccessLogsMapper.insert(linkAccessLogsDO);
+        } catch (DuplicateKeyException ex) {
+            // 仅确认同一短链的已提交事件，其他约束冲突必须触发回滚。
+            if (fullShortUrl.equals(linkAccessLogsMapper.findUrlByEventKey(eventKey))) {
+                return false;
+            }
+            throw ex;
+        }
+
         LambdaQueryWrapper<ShortLinkGotoDO> queryWrapper = Wrappers.lambdaQuery(ShortLinkGotoDO.class)
                 .eq(ShortLinkGotoDO::getFullShortUrl, fullShortUrl);
         ShortLinkGotoDO shortLinkGotoDO = shortLinkGotoMapper.selectOne(queryWrapper);
         String gid = shortLinkGotoDO.getGid();
-        Date currentDate = statsRecord.getCurrentDate();
         int hour = DateUtil.hour(currentDate, true);
         Week week = DateUtil.dayOfWeekEnum(currentDate);
         int weekValue = week.getIso8601Value();
@@ -88,11 +117,7 @@ public class ShortLinkStatsPersistenceService {
                 .date(currentDate)
                 .build();
         linkAccessStatsMapper.shortLinkStats(linkAccessStatsDO);
-        String actualProvince = "未知";
-        String actualCity = "未知";
         if (localeStatsDTO != null) {
-            actualProvince = localeStatsDTO.getProvince();
-            actualCity = localeStatsDTO.getCity();
             LinkLocaleStatsDO linkLocaleStatsDO = LinkLocaleStatsDO.builder()
                     .province(actualProvince)
                     .city(actualCity)
@@ -132,18 +157,6 @@ public class ShortLinkStatsPersistenceService {
                 .date(currentDate)
                 .build();
         linkNetworkStatsMapper.shortLinkNetworkState(linkNetworkStatsDO);
-        LinkAccessLogsDO linkAccessLogsDO = LinkAccessLogsDO.builder()
-                .user(statsRecord.getUv())
-                .ip(statsRecord.getRemoteAddr())
-                .browser(statsRecord.getBrowser())
-                .os(statsRecord.getOs())
-                .network(statsRecord.getNetwork())
-                .device(statsRecord.getDevice())
-                .locale(StrUtil.join("-", "中国", actualProvince, actualCity))
-                .fullShortUrl(fullShortUrl)
-                .build();
-        linkAccessLogsDO.setCreateTime(currentDate);
-        linkAccessLogsMapper.insert(linkAccessLogsDO);
         shortLinkMapper.incrementStats(gid, fullShortUrl, 1, statsRecord.getUvFirstFlag() ? 1 : 0, statsRecord.getUipFirstFlag() ? 1 : 0);
         LinkStatsTodayDO linkStatsTodayDO = LinkStatsTodayDO.builder()
                 .todayPv(1)
@@ -153,5 +166,6 @@ public class ShortLinkStatsPersistenceService {
                 .date(currentDate)
                 .build();
         linkStatsTodayMapper.shortLinkTodayState(linkStatsTodayDO);
+        return true;
     }
 }

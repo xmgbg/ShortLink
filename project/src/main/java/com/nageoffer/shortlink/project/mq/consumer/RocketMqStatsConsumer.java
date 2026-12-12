@@ -59,6 +59,7 @@ public class RocketMqStatsConsumer implements RocketMQListener<MessageExt> {
         String messageBody = new String(message.getBody(), StandardCharsets.UTF_8);
         ShortLinkStatsRecordDTO statsRecord = JSON.parseObject(messageBody, ShortLinkStatsRecordDTO.class);
         String messageId = resolveMessageId(statsRecord, message);
+        statsRecord.setKeys(messageId);
         if (messageQueueIdempotentHandler.isMessageBeingConsumed(messageId)) {
             // 判断当前的这个消息流程是否执行完成
             if (messageQueueIdempotentHandler.isAccomplish(messageId)) {
@@ -91,7 +92,7 @@ public class RocketMqStatsConsumer implements RocketMQListener<MessageExt> {
         String uniqKey = message.getProperty(MessageConst.PROPERTY_UNIQ_CLIENT_MESSAGE_ID_KEYIDX);
         if (StrUtil.isNotBlank(uniqKey)) {
             log.warn("统计消息缺少业务唯一键，回退使用 RocketMQ 唯一键：{}", uniqKey);
-            return uniqKey;
+            return "mq:" + uniqKey;
         }
         throw new ServiceException("统计消息缺少唯一标识，无法幂等消费");
     }

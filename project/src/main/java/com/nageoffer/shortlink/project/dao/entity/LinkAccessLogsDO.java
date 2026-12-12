@@ -40,6 +40,11 @@ public class LinkAccessLogsDO extends BaseDO {
     private Long id;
 
     /**
+     * 同一次访问在双写、重试和死信重放时共用该标识
+     */
+    private String eventKey;
+
+    /**
      * 完整短链接
      */
     private String fullShortUrl;

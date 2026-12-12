@@ -17,6 +17,7 @@
 
 package com.nageoffer.shortlink.project.mq.consumer;
 
+import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.nageoffer.shortlink.project.common.convention.exception.ServiceException;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
@@ -59,6 +60,9 @@ public class ShortLinkStatsSaveConsumer implements StreamListener<String, MapRec
         try {
             Map<String, String> producerMap = message.getValue();
             ShortLinkStatsRecordDTO statsRecord = JSON.parseObject(producerMap.get("statsRecord"), ShortLinkStatsRecordDTO.class);
+            if (StrUtil.isBlank(statsRecord.getKeys())) {
+                statsRecord.setKeys("stream:" + id.getValue());
+            }
             shortLinkStatsSaveHandler.actualSaveShortLinkStats(statsRecord);
             stringRedisTemplate.opsForStream().delete(Objects.requireNonNull(stream), id.getValue());
         } catch (Throwable ex) {
