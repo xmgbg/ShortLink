@@ -20,6 +20,7 @@ package com.nageoffer.shortlink.project.mq.consumer;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
+import com.nageoffer.shortlink.project.mq.StatsMetrics;
 import com.nageoffer.shortlink.project.mq.handler.ShortLinkStatsSaveHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,17 +50,20 @@ public class ShortLinkStatsSaveConsumer implements StreamListener<String, MapRec
     private static final Duration MIN_IDLE = Duration.ofSeconds(30);
     private static final int PAGE_SIZE = 100;
 
+    private final StatsMetrics metrics;
     private final StringRedisTemplate stringRedisTemplate;
     private final ShortLinkStatsSaveHandler shortLinkStatsSaveHandler;
     private String pendingStart = "-";
 
     @Override
     public void onMessage(MapRecord<String, String, String> message) {
-        ShortLinkStatsRecordDTO record = JSON.parseObject(message.getValue().get("statsRecord"), ShortLinkStatsRecordDTO.class);
-        if (StrUtil.isBlank(record.getKeys())) {
-            record.setKeys("stream:" + message.getId().getValue());
-        }
-        shortLinkStatsSaveHandler.actualSaveShortLinkStats(record);
+        metrics.consume("redis-stream", () -> {
+            ShortLinkStatsRecordDTO record = JSON.parseObject(message.getValue().get("statsRecord"), ShortLinkStatsRecordDTO.class);
+            if (StrUtil.isBlank(record.getKeys())) {
+                record.setKeys("stream:" + message.getId().getValue());
+            }
+            return shortLinkStatsSaveHandler.actualSaveShortLinkStats(record);
+        });
         StreamOperations<String, String, String> stream = stringRedisTemplate.opsForStream();
         if (Long.valueOf(1).equals(stream.acknowledge(SHORT_LINK_STATS_STREAM_GROUP_KEY, message))) {
             stream.delete(message);

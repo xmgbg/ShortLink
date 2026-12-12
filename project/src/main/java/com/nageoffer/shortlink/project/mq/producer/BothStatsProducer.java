@@ -20,16 +20,14 @@ package com.nageoffer.shortlink.project.mq.producer;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
 import com.nageoffer.shortlink.project.mq.ShortLinkStatsProducer;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 /**
  * 短链接统计双写生产者，用于 RocketMQ 迁移期间比对两套链路的数据一致性
- * 双跑期间只有 RocketMQ 消费者生效，Redis Stream 仅累计消息供对账，窗口结束后需要用 XTRIM 清理
+ * 双跑期间只有 RocketMQ 消费者生效，Redis Stream 仅累计消息供对账，核对后仅清理已入库的窗口记录
  */
-@Slf4j
 @Primary
 @Component
 @RequiredArgsConstructor
@@ -41,15 +39,7 @@ public class BothStatsProducer implements ShortLinkStatsProducer {
 
     @Override
     public void send(ShortLinkStatsRecordDTO statsRecord) {
-        try {
-            rocketMqStatsProducer.send(statsRecord);
-        } catch (Throwable ex) {
-            log.error("双跑模式 RocketMQ 投递异常，消息标识：{}", statsRecord.getKeys(), ex);
-        }
-        try {
-            redisStreamStatsProducer.send(statsRecord);
-        } catch (Throwable ex) {
-            log.error("双跑模式 Redis Stream 投递异常，消息标识：{}", statsRecord.getKeys(), ex);
-        }
+        rocketMqStatsProducer.send(statsRecord);
+        redisStreamStatsProducer.send(statsRecord);
     }
 }

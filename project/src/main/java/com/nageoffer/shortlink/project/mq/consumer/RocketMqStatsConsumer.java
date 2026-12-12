@@ -21,6 +21,7 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.nageoffer.shortlink.project.common.convention.exception.ServiceException;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
+import com.nageoffer.shortlink.project.mq.StatsMetrics;
 import com.nageoffer.shortlink.project.mq.handler.ShortLinkStatsSaveHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -50,15 +51,20 @@ import java.nio.charset.StandardCharsets;
 )
 public class RocketMqStatsConsumer implements RocketMQListener<MessageExt> {
 
+    private final StatsMetrics metrics;
     private final ShortLinkStatsSaveHandler shortLinkStatsSaveHandler;
 
     @Override
     public void onMessage(MessageExt message) {
+        metrics.consume("rocketmq", () -> consume(message));
+    }
+
+    private boolean consume(MessageExt message) {
         String messageBody = new String(message.getBody(), StandardCharsets.UTF_8);
         ShortLinkStatsRecordDTO statsRecord = JSON.parseObject(messageBody, ShortLinkStatsRecordDTO.class);
         String messageId = resolveMessageId(statsRecord, message);
         statsRecord.setKeys(messageId);
-        shortLinkStatsSaveHandler.actualSaveShortLinkStats(statsRecord);
+        return shortLinkStatsSaveHandler.actualSaveShortLinkStats(statsRecord);
     }
 
     /**

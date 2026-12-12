@@ -47,6 +47,7 @@ import com.nageoffer.shortlink.project.dto.resp.ShortLinkCreateRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkGroupCountQueryRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkPageRespDTO;
 import com.nageoffer.shortlink.project.mq.ShortLinkStatsProducer;
+import com.nageoffer.shortlink.project.mq.StatsMetrics;
 import com.nageoffer.shortlink.project.service.ShortLinkService;
 import com.nageoffer.shortlink.project.toolkit.HashUtil;
 import com.nageoffer.shortlink.project.toolkit.LinkUtil;
@@ -104,6 +105,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     private final StringRedisTemplate stringRedisTemplate;
     private final RedissonClient redissonClient;
     private final ShortLinkStatsProducer shortLinkStatsProducer;
+    private final StatsMetrics statsMetrics;
     private final GotoDomainWhiteListConfiguration gotoDomainWhiteListConfiguration;
 
     @Value("${short-link.domain.default}")
@@ -490,6 +492,7 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     public void shortLinkStats(ShortLinkStatsRecordDTO statsRecord) {
         // 生成业务唯一键，供消费端做幂等；消息中间件重投时该键保持不变
         statsRecord.setKeys(UUID.randomUUID().toString());
+        statsMetrics.generated(statsRecord.getKeys());
         shortLinkStatsProducer.send(statsRecord);
     }
 
