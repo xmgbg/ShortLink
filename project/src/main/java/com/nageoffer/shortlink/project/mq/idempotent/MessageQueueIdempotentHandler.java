@@ -18,6 +18,7 @@
 package com.nageoffer.shortlink.project.mq.idempotent;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * 消息队列幂等处理器
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class MessageQueueIdempotentHandler {
@@ -35,57 +37,21 @@ public class MessageQueueIdempotentHandler {
 
     private static final String IDEMPOTENT_KEY_PREFIX = "short-link:idempotent:";
 
-    /**
-     * 消息消费占位有效时间，单位：分钟
-     * 只需覆盖消费失败后的重试窗口，过期后允许重新消费
-     */
-    private static final long MESSAGE_CONSUMING_VALID_TIME = 10L;
-
-    /**
-     * 消息消费完成有效时间，单位：小时
-     * 覆盖重复投递、死信重放的去重窗口
-     */
-    private static final long MESSAGE_ACCOMPLISH_VALID_TIME = 24L;
-
-    /**
-     * 判断当前消息是否消费过
-     *
-     * @param messageId 消息唯一标识
-     * @return 消息是否消费过
-     */
-    public boolean isMessageBeingConsumed(String messageId) {
-        String key = IDEMPOTENT_KEY_PREFIX + messageId;
-        return Boolean.FALSE.equals(stringRedisTemplate.opsForValue().setIfAbsent(key, "0", MESSAGE_CONSUMING_VALID_TIME, TimeUnit.MINUTES));
+    // 只缓存已提交事件。并发与崩溃重放由数据库唯一索引裁决，无需等待占位过期。
+    public boolean isAccomplish(String eventKey) {
+        try {
+            return Objects.equals(stringRedisTemplate.opsForValue().get(IDEMPOTENT_KEY_PREFIX + eventKey), "1");
+        } catch (RuntimeException ex) {
+            log.warn("读取统计完成标记失败，改由数据库判重，eventKey={}", eventKey, ex);
+            return false;
+        }
     }
 
-    /**
-     * 判断消息消费流程是否执行完成
-     *
-     * @param messageId 消息唯一标识
-     * @return 消息是否执行完成
-     */
-    public boolean isAccomplish(String messageId) {
-        String key = IDEMPOTENT_KEY_PREFIX + messageId;
-        return Objects.equals(stringRedisTemplate.opsForValue().get(key), "1");
-    }
-
-    /**
-     * 设置消息流程执行完成
-     *
-     * @param messageId 消息唯一标识
-     */
-    public void setAccomplish(String messageId) {
-        String key = IDEMPOTENT_KEY_PREFIX + messageId;
-        stringRedisTemplate.opsForValue().set(key, "1", MESSAGE_ACCOMPLISH_VALID_TIME, TimeUnit.HOURS);
-    }
-
-    /**
-     * 如果消息处理遇到异常情况，删除幂等标识
-     *
-     * @param messageId 消息唯一标识
-     */
-    public void delMessageProcessed(String messageId) {
-        String key = IDEMPOTENT_KEY_PREFIX + messageId;
-        stringRedisTemplate.delete(key);
+    public void setAccomplish(String eventKey) {
+        try {
+            stringRedisTemplate.opsForValue().set(IDEMPOTENT_KEY_PREFIX + eventKey, "1", 24, TimeUnit.HOURS);
+        } catch (RuntimeException ex) {
+            log.warn("统计已提交，缓存完成标记失败，eventKey={}", eventKey, ex);
+        }
     }
 }

@@ -22,13 +22,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.stream.StreamMessageListenerContainer;
-import org.springframework.data.redis.stream.Subscription;
 
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
@@ -45,6 +46,7 @@ import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.S
  * 双跑与 RocketMQ 模式下不启动该消费者，避免同一批访问被两套链路重复统计
  */
 @Configuration
+@EnableScheduling
 @RequiredArgsConstructor
 @ConditionalOnExpression("'${short-link.mq.type:redis-stream}' == 'redis-stream'")
 public class RedisStreamConfiguration {
@@ -70,8 +72,9 @@ public class RedisStreamConfiguration {
         );
     }
 
-    @Bean
-    public Subscription shortLinkStatsSaveConsumerSubscription(ExecutorService asyncStreamConsumer) {
+    @Bean(initMethod = "start", destroyMethod = "stop")
+    @DependsOn("shortLinkStatsStreamInitializeTask")
+    public StreamMessageListenerContainer<String, MapRecord<String, String, String>> statsStreamContainer(ExecutorService asyncStreamConsumer) {
         StreamMessageListenerContainer.StreamMessageListenerContainerOptions<String, MapRecord<String, String, String>> options =
                 StreamMessageListenerContainer.StreamMessageListenerContainerOptions
                         .builder()
@@ -86,11 +89,10 @@ public class RedisStreamConfiguration {
                 StreamMessageListenerContainer.StreamReadRequest.builder(StreamOffset.create(SHORT_LINK_STATS_STREAM_TOPIC_KEY, ReadOffset.lastConsumed()))
                         .cancelOnError(throwable -> false)
                         .consumer(Consumer.from(SHORT_LINK_STATS_STREAM_GROUP_KEY, "stats-consumer"))
-                        .autoAcknowledge(true)
+                        .autoAcknowledge(false)
                         .build();
         StreamMessageListenerContainer<String, MapRecord<String, String, String>> listenerContainer = StreamMessageListenerContainer.create(redisConnectionFactory, options);
-        Subscription subscription = listenerContainer.register(streamReadRequest, shortLinkStatsSaveConsumer);
-        listenerContainer.start();
-        return subscription;
+        listenerContainer.register(streamReadRequest, shortLinkStatsSaveConsumer);
+        return listenerContainer;
     }
 }

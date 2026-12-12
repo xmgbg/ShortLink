@@ -19,6 +19,7 @@ package com.nageoffer.shortlink.project.mq.handler;
 
 import com.nageoffer.shortlink.project.dto.biz.LocaleStatsDTO;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
+import com.nageoffer.shortlink.project.mq.idempotent.MessageQueueIdempotentHandler;
 import com.nageoffer.shortlink.project.service.LocaleStatsService;
 import lombok.RequiredArgsConstructor;
 import org.redisson.api.RLock;
@@ -38,17 +39,25 @@ public class ShortLinkStatsSaveHandler {
     private final RedissonClient redissonClient;
     private final LocaleStatsService localeStatsService;
     private final ShortLinkStatsPersistenceService persistenceService;
+    private final MessageQueueIdempotentHandler idempotentHandler;
 
-    public void actualSaveShortLinkStats(ShortLinkStatsRecordDTO statsRecord) {
+    public boolean actualSaveShortLinkStats(ShortLinkStatsRecordDTO statsRecord) {
+        String eventKey = statsRecord.getKeys();
+        if (idempotentHandler.isAccomplish(eventKey)) {
+            return false;
+        }
         // 冷缓存可能请求高德，先完成地域解析再持锁并开启数据库事务。
         LocaleStatsDTO locale = localeStatsService.getLocale(statsRecord.getRemoteAddr());
         RReadWriteLock lock = redissonClient.getReadWriteLock(String.format(LOCK_GID_UPDATE_KEY, statsRecord.getFullShortUrl()));
         RLock readLock = lock.readLock();
+        boolean inserted;
         readLock.lock();
         try {
-            persistenceService.saveStats(statsRecord, locale);
+            inserted = persistenceService.saveStats(statsRecord, locale);
         } finally {
             readLock.unlock();
         }
+        idempotentHandler.setAccomplish(eventKey);
+        return inserted;
     }
 }

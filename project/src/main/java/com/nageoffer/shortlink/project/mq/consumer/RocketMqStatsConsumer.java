@@ -22,7 +22,6 @@ import com.alibaba.fastjson2.JSON;
 import com.nageoffer.shortlink.project.common.convention.exception.ServiceException;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
 import com.nageoffer.shortlink.project.mq.handler.ShortLinkStatsSaveHandler;
-import com.nageoffer.shortlink.project.mq.idempotent.MessageQueueIdempotentHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.common.message.MessageConst;
@@ -52,7 +51,6 @@ import java.nio.charset.StandardCharsets;
 public class RocketMqStatsConsumer implements RocketMQListener<MessageExt> {
 
     private final ShortLinkStatsSaveHandler shortLinkStatsSaveHandler;
-    private final MessageQueueIdempotentHandler messageQueueIdempotentHandler;
 
     @Override
     public void onMessage(MessageExt message) {
@@ -60,21 +58,7 @@ public class RocketMqStatsConsumer implements RocketMQListener<MessageExt> {
         ShortLinkStatsRecordDTO statsRecord = JSON.parseObject(messageBody, ShortLinkStatsRecordDTO.class);
         String messageId = resolveMessageId(statsRecord, message);
         statsRecord.setKeys(messageId);
-        if (messageQueueIdempotentHandler.isMessageBeingConsumed(messageId)) {
-            // 判断当前的这个消息流程是否执行完成
-            if (messageQueueIdempotentHandler.isAccomplish(messageId)) {
-                return;
-            }
-            throw new ServiceException("消息未完成流程，需要消息队列重试");
-        }
-        try {
-            shortLinkStatsSaveHandler.actualSaveShortLinkStats(statsRecord);
-        } catch (Throwable ex) {
-            messageQueueIdempotentHandler.delMessageProcessed(messageId);
-            log.error("记录短链接监控消费异常，消息标识：{}", messageId, ex);
-            throw ex;
-        }
-        messageQueueIdempotentHandler.setAccomplish(messageId);
+        shortLinkStatsSaveHandler.actualSaveShortLinkStats(statsRecord);
     }
 
     /**
@@ -86,7 +70,10 @@ public class RocketMqStatsConsumer implements RocketMQListener<MessageExt> {
      * @return 幂等标识
      */
     private String resolveMessageId(ShortLinkStatsRecordDTO statsRecord, MessageExt message) {
-        if (statsRecord != null && StrUtil.isNotBlank(statsRecord.getKeys())) {
+        if (statsRecord == null) {
+            throw new ServiceException("统计消息内容为空");
+        }
+        if (StrUtil.isNotBlank(statsRecord.getKeys())) {
             return statsRecord.getKeys();
         }
         String uniqKey = message.getProperty(MessageConst.PROPERTY_UNIQ_CLIENT_MESSAGE_ID_KEYIDX);
