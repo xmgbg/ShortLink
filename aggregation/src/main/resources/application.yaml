@@ -24,7 +24,20 @@ spring:
 aggregation:
   remote-url: http://127.0.0.1:${server.port}
 
+# RocketMQ 仅在 short-link.mq.type 为 rocketmq 或 both 时使用
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: short-link-stats-producer-group
+
 short-link:
+  mq:
+    # 统计消息投递方式：redis-stream（默认）、rocketmq、both
+    type: redis-stream
+    rocketmq:
+      topic: short-link-stats-topic
+      tag: stats
+      consumer-group: short-link-stats-consumer-group
   group:
     max-num: 20
   flow-limit:
@@ -32,7 +45,7 @@ short-link:
     time-window: 1
     max-access-count: 20
   domain:
-    default: xmgbg.top
+    default: xmgbg.work
   demo-mode:
     enable: false
     blacklist:
@@ -49,13 +62,9 @@ short-link:
       amap-key: ${AMAP_KEY:}
   goto-domain:
     white-list:
-      enable: ${DOMAIN_WHITE_LIST_ENABLED:true}
-      names: '拿个offer,知乎,掘金,博客园'
-      details:
-        - nageoffer.com
-        - zhihu.com
-        - juejin.cn
-        - cnblogs.com
+      enable: ${DOMAIN_WHITE_LIST_ENABLED:false}
+      names: ''
+      details: []
 
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml

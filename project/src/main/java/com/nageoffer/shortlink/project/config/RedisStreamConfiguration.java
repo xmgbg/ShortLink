@@ -19,6 +19,7 @@ package com.nageoffer.shortlink.project.config;
 
 import com.nageoffer.shortlink.project.mq.consumer.ShortLinkStatsSaveConsumer;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -41,9 +42,11 @@ import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.S
 
 /**
  * Redis Stream 消息队列配置
+ * 双跑与 RocketMQ 模式下不启动该消费者，避免同一批访问被两套链路重复统计
  */
 @Configuration
 @RequiredArgsConstructor
+@ConditionalOnExpression("'${short-link.mq.type:redis-stream}' == 'redis-stream'")
 public class RedisStreamConfiguration {
 
     private final RedisConnectionFactory redisConnectionFactory;

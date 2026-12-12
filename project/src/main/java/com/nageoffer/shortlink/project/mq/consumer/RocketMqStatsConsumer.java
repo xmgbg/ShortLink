@@ -29,7 +29,7 @@ import org.apache.rocketmq.common.message.MessageConst;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.spring.core.RocketMQListener;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -40,7 +40,7 @@ import java.nio.charset.StandardCharsets;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "short-link.mq.type", havingValue = "rocketmq")
+@ConditionalOnExpression("'${short-link.mq.type:redis-stream}' == 'rocketmq' or '${short-link.mq.type:redis-stream}' == 'both'")
 @RocketMQMessageListener(
         topic = "${short-link.mq.rocketmq.topic:short-link-stats-topic}",
         selectorExpression = "${short-link.mq.rocketmq.tag:stats}",

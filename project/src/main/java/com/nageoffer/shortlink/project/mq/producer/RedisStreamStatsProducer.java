@@ -21,7 +21,7 @@ import com.alibaba.fastjson2.JSON;
 import com.nageoffer.shortlink.project.dto.biz.ShortLinkStatsRecordDTO;
 import com.nageoffer.shortlink.project.mq.ShortLinkStatsProducer;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -35,7 +35,7 @@ import static com.nageoffer.shortlink.project.common.constant.RedisKeyConstant.S
  */
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "short-link.mq.type", havingValue = "redis-stream", matchIfMissing = true)
+@ConditionalOnExpression("'${short-link.mq.type:redis-stream}' == 'redis-stream' or '${short-link.mq.type:redis-stream}' == 'both'")
 public class RedisStreamStatsProducer implements ShortLinkStatsProducer {
 
     private final StringRedisTemplate stringRedisTemplate;

@@ -1,0 +1,33 @@
+services:
+  namesrv:
+    image: apache/rocketmq:5.3.1
+    container_name: shortlink-rocketmq-namesrv
+    command: sh mqnamesrv
+    ports:
+      - "9876:9876"
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+
+  broker:
+    image: apache/rocketmq:5.3.1
+    container_name: shortlink-rocketmq-broker
+    depends_on:
+      - namesrv
+    command: sh mqbroker -n namesrv:9876 -c /home/rocketmq/conf/broker.conf
+    ports:
+      - "10909:10909"
+      - "10911:10911"
+    environment:
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m"
+    volumes:
+      - ./broker.conf:/home/rocketmq/conf/broker.conf
+
+  dashboard:
+    image: apacherocketmq/rocketmq-dashboard:latest
+    container_name: shortlink-rocketmq-dashboard
+    depends_on:
+      - namesrv
+    ports:
+      - "8180:8080"
+    environment:
+      JAVA_OPTS: "-Drocketmq.namesrv.addr=namesrv:9876 -Dcom.rocketmq.sendMessageWithVIPChannel=false"
