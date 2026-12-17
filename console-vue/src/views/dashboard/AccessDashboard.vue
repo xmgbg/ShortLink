@@ -84,6 +84,7 @@
             <p v-else class="pending">该时段暂无地区数据</p>
           </el-collapse-item>
         </el-collapse>
+        <MetricScopeNote />
       </div>
       <RankedLinkDetail v-if="detail" :key="detail.fullShortUrl" :link="detail" :gid="gid" :range="range" @closed="detail = null" />
     </section>
@@ -96,6 +97,7 @@ import dayjs from 'dayjs'
 import groupApi from '@/api/modules/group'
 import { getUsername } from '@/core/auth'
 import DashboardChart from './DashboardChart.vue'
+import MetricScopeNote from './MetricScopeNote.vue'
 import { reportCsv } from './report'
 
 const RankedLinkDetail = defineAsyncComponent(() => import('./RankedLinkDetail.vue'))

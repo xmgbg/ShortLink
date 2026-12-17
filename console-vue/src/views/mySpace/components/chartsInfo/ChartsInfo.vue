@@ -189,12 +189,14 @@
         </div>
       </el-tab-pane>
     </el-tabs>
+    <MetricScopeNote />
   </el-dialog>
 </template>
 
 <script setup>
 import { ref, watch, reactive, onBeforeUnmount } from 'vue'
 import TitleContent from './TitleContent.vue'
+import MetricScopeNote from '@/views/dashboard/MetricScopeNote.vue'
 import * as echarts from 'echarts'
 import '@/assets/maps/china.js'
 import worldMap from '@/assets/maps/world.json'
