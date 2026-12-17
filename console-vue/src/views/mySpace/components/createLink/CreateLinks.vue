@@ -301,26 +301,42 @@ const onSubmit = async (formEl) => {
     submitDisable.value = false
     return
   }
-  await formEl.validate(async (valid, fields) => {
-    if (valid) {
-      let { describes, originUrls } = formData
-      describes = transferStrToArray(describes)
-      originUrls = transferStrToArray(originUrls)
+  await formEl.validate(async (valid) => {
+    if (!valid) {
+      submitDisable.value = false
+      return
+    }
+    let { describes, originUrls } = formData
+    describes = transferStrToArray(describes)
+    originUrls = transferStrToArray(originUrls)
+    try {
       const res = await API.smallLinkPage.addLinks({ ...formData, describes, originUrls })
-      if (!res.data.data && res.data) {
-        ElMessage.success('创建成功！短链列表已开始下载')
-        emits('onSubmit', false)
-        submitDisable.value = false
-        downLoadXls(res)
-      } else if (!res?.data?.success) {
-        ElMessage.error(res?.data?.message)
+      const successCount = Number(res.headers['x-batch-success-count'] || 0)
+      const failCount = Number(res.headers['x-batch-fail-count'] || 0)
+      if (failCount > 0) {
+        if (successCount > 0) {
+          ElMessage.warning(`创建完成：成功 ${successCount} 条，失败 ${failCount} 条，失败原因见 Excel 的「创建失败」Sheet`)
+        } else {
+          ElMessage.error(`全部创建失败（${failCount} 条），失败原因见 Excel 的「创建失败」Sheet`)
+        }
       } else {
-        ElMessage.success('创建成功！短链列表已开始下载')
-        emits('onSubmit', false)
-        submitDisable.value = false
+        ElMessage.success(`创建成功 ${successCount} 条，短链列表已开始下载`)
       }
-    } else {
-      // ElMessage.error('创建失败！')
+      downLoadXls(res)
+      emits('onSubmit', false)
+    } catch (err) {
+      let message = '批量创建失败，请稍后重试'
+      try {
+        const body = JSON.parse(new TextDecoder().decode(err?.response?.data))
+        if (body?.message) {
+          message = body.message
+        }
+      } catch (e) {
+        // 无法解析错误体时保留默认提示
+      }
+      ElMessage.error(message)
+    } finally {
+      submitDisable.value = false
     }
   })
 }

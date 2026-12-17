@@ -42,6 +42,7 @@ import com.nageoffer.shortlink.project.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.project.dto.req.ShortLinkUpdateReqDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkBaseInfoRespDTO;
+import com.nageoffer.shortlink.project.dto.resp.ShortLinkBatchCreateFailRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkBatchCreateRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkCreateRespDTO;
 import com.nageoffer.shortlink.project.dto.resp.ShortLinkGroupCountQueryRespDTO;
@@ -228,7 +229,15 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
     public ShortLinkBatchCreateRespDTO batchCreateShortLink(ShortLinkBatchCreateReqDTO requestParam) {
         List<String> originUrls = requestParam.getOriginUrls();
         List<String> describes = requestParam.getDescribes();
+        if (originUrls == null || originUrls.isEmpty()) {
+            throw new ClientException("请提供要创建的原始链接");
+        }
+        // 描述与链接一一对应，行数不一致时整批拒绝，避免逐行索引越界被当成系统异常吞掉
+        if (describes == null || describes.size() != originUrls.size()) {
+            throw new ClientException("描述信息行数需与链接行数一致");
+        }
         List<ShortLinkBaseInfoRespDTO> result = new ArrayList<>();
+        List<ShortLinkBatchCreateFailRespDTO> failList = new ArrayList<>();
         for (int i = 0; i < originUrls.size(); i++) {
             ShortLinkCreateReqDTO shortLinkCreateReqDTO = BeanUtil.toBean(requestParam, ShortLinkCreateReqDTO.class);
             shortLinkCreateReqDTO.setOriginUrl(originUrls.get(i));
@@ -242,13 +251,51 @@ public class ShortLinkServiceImpl extends ServiceImpl<ShortLinkMapper, ShortLink
                         .build();
                 result.add(linkBaseInfoRespDTO);
             } catch (Throwable ex) {
-                log.error("批量创建短链接失败，原始参数：{}", originUrls.get(i));
+                log.error("批量创建短链接失败，行号：{}，原始参数：{}", i + 1, originUrls.get(i), ex);
+                failList.add(ShortLinkBatchCreateFailRespDTO.builder()
+                        .row(i + 1)
+                        .originUrl(originUrls.get(i))
+                        .describe(describes.get(i))
+                        .reason(resolveFailReason(ex))
+                        .reasonType(resolveFailType(ex))
+                        .build());
             }
         }
         return ShortLinkBatchCreateRespDTO.builder()
                 .total(result.size())
+                .failCount(failList.size())
                 .baseLinkInfos(result)
+                .failList(failList)
                 .build();
+    }
+
+    /**
+     * 按异常类型归并失败原因，只有业务异常把原始信息返回给用户
+     *
+     * @param ex 创建过程中抛出的异常
+     * @return 失败原因
+     */
+    private String resolveFailReason(Throwable ex) {
+        if ((ex instanceof ClientException || ex instanceof ServiceException) && StrUtil.isNotBlank(ex.getMessage())) {
+            return ex.getMessage();
+        }
+        return "系统异常，请稍后重试";
+    }
+
+    /**
+     * 按异常类型区分失败原因类别，便于前端分类与后续统计
+     *
+     * @param ex 创建过程中抛出的异常
+     * @return 失败类型
+     */
+    private String resolveFailType(Throwable ex) {
+        if (ex instanceof ClientException) {
+            return StrUtil.contains(ex.getMessage(), "演示环境") ? "WHITELIST" : "PARAM";
+        }
+        if (ex instanceof ServiceException) {
+            return StrUtil.contains(ex.getMessage(), "生成重复") ? "DUPLICATE" : "SYSTEM";
+        }
+        return "SYSTEM";
     }
 
     @Transactional(rollbackFor = Exception.class)

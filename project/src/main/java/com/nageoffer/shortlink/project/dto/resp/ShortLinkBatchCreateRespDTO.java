@@ -39,7 +39,17 @@ public class ShortLinkBatchCreateRespDTO {
     private Integer total;
 
     /**
+     * 失败数量
+     */
+    private Integer failCount;
+
+    /**
      * 批量创建返回参数
      */
     private List<ShortLinkBaseInfoRespDTO> baseLinkInfos;
+
+    /**
+     * 失败明细
+     */
+    private List<ShortLinkBatchCreateFailRespDTO> failList;
 }

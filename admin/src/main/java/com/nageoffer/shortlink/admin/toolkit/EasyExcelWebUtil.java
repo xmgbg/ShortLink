@@ -18,6 +18,8 @@
 package com.nageoffer.shortlink.admin.toolkit;
 
 import com.alibaba.excel.EasyExcel;
+import com.alibaba.excel.ExcelWriter;
+import com.alibaba.excel.write.metadata.WriteSheet;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.SneakyThrows;
 
@@ -45,5 +47,31 @@ public class EasyExcelWebUtil {
         fileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
         response.setHeader("Content-disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
         EasyExcel.write(response.getOutputStream(), clazz).sheet("Sheet").doWrite(data);
+    }
+
+    /**
+     * 向浏览器写入批量创建结果 Excel：成功与失败分两个 Sheet
+     *
+     * @param response     响应
+     * @param fileName     文件名
+     * @param successClazz 成功明细写入类
+     * @param successData  成功明细数据
+     * @param failClazz    失败明细写入类
+     * @param failData     失败明细数据
+     */
+    @SneakyThrows
+    public static void writeBatchResult(HttpServletResponse response, String fileName,
+                                        Class<?> successClazz, List<?> successData,
+                                        Class<?> failClazz, List<?> failData) {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        fileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
+        ExcelWriter writer = EasyExcel.write(response.getOutputStream()).build();
+        WriteSheet successSheet = EasyExcel.writerSheet(0, "创建成功").head(successClazz).build();
+        writer.write(successData, successSheet);
+        WriteSheet failSheet = EasyExcel.writerSheet(1, "创建失败").head(failClazz).build();
+        writer.write(failData, failSheet);
+        writer.finish();
     }
 }

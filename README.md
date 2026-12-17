@@ -118,6 +118,6 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 8990
 ```
 
-访问 **http://127.0.0.1:8990**，注册用户后创建分组，再创建短链验证跳转和访问统计。默认目标域名白名单已开启，可先用 `https://www.zhihu.com` 测试。
+访问 **http://127.0.0.1:8990**，注册用户后创建分组，再创建短链验证跳转和访问统计。目标域名白名单默认关闭。如需启用，先配置 `short-link.goto-domain.white-list.details`，再设置 `DOMAIN_WHITE_LIST_ENABLED=true`。
 
 地域分析需要配置 `AMAP_KEY`；未配置时相关维度可能不完整。

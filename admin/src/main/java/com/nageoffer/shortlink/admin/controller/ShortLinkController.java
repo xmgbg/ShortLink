@@ -17,6 +17,7 @@
 
 package com.nageoffer.shortlink.admin.controller;
 
+import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.nageoffer.shortlink.admin.common.convention.result.Result;
 import com.nageoffer.shortlink.admin.common.convention.result.Results;
@@ -26,6 +27,8 @@ import com.nageoffer.shortlink.admin.remote.dto.req.ShortLinkCreateReqDTO;
 import com.nageoffer.shortlink.admin.remote.dto.req.ShortLinkPageReqDTO;
 import com.nageoffer.shortlink.admin.remote.dto.req.ShortLinkUpdateReqDTO;
 import com.nageoffer.shortlink.admin.remote.dto.resp.ShortLinkBaseInfoRespDTO;
+import com.nageoffer.shortlink.admin.remote.dto.resp.ShortLinkBatchCreateFailExcelVO;
+import com.nageoffer.shortlink.admin.remote.dto.resp.ShortLinkBatchCreateFailRespDTO;
 import com.nageoffer.shortlink.admin.remote.dto.resp.ShortLinkBatchCreateRespDTO;
 import com.nageoffer.shortlink.admin.remote.dto.resp.ShortLinkCreateRespDTO;
 import com.nageoffer.shortlink.admin.remote.dto.resp.ShortLinkPageRespDTO;
@@ -38,6 +41,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -64,10 +68,51 @@ public class ShortLinkController {
     @PostMapping("/api/short-link/admin/v1/create/batch")
     public void batchCreateShortLink(@RequestBody ShortLinkBatchCreateReqDTO requestParam, HttpServletResponse response) {
         Result<ShortLinkBatchCreateRespDTO> shortLinkBatchCreateRespDTOResult = shortLinkActualRemoteService.batchCreateShortLink(requestParam);
-        if (shortLinkBatchCreateRespDTOResult.isSuccess()) {
-            List<ShortLinkBaseInfoRespDTO> baseLinkInfos = shortLinkBatchCreateRespDTOResult.getData().getBaseLinkInfos();
-            EasyExcelWebUtil.write(response, "批量创建短链接-SaaS短链接系统", ShortLinkBaseInfoRespDTO.class, baseLinkInfos);
+        if (!shortLinkBatchCreateRespDTOResult.isSuccess()) {
+            // 整批失败时返回 JSON 错误体，避免写出一个空 Excel
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write(JSON.toJSONString(shortLinkBatchCreateRespDTOResult));
+            return;
         }
+        ShortLinkBatchCreateRespDTO batchResult = shortLinkBatchCreateRespDTOResult.getData();
+        List<ShortLinkBaseInfoRespDTO> baseLinkInfos = batchResult.getBaseLinkInfos() == null
+                ? new ArrayList<>() : batchResult.getBaseLinkInfos();
+        List<ShortLinkBatchCreateFailRespDTO> failList = batchResult.getFailList() == null
+                ? new ArrayList<>() : batchResult.getFailList();
+        List<ShortLinkBatchCreateFailExcelVO> failExcelList = failList.stream()
+                .map(each -> ShortLinkBatchCreateFailExcelVO.builder()
+                        .row(each.getRow())
+                        .originUrl(each.getOriginUrl())
+                        .describe(each.getDescribe())
+                        .failType(failTypeLabel(each.getReasonType()))
+                        .reason(each.getReason())
+                        .build())
+                .toList();
+        response.setHeader("X-Batch-Success-Count", String.valueOf(baseLinkInfos.size()));
+        response.setHeader("X-Batch-Fail-Count", String.valueOf(failList.size()));
+        String fileName = "批量创建短链接-成功" + baseLinkInfos.size() + "-失败" + failList.size();
+        EasyExcelWebUtil.writeBatchResult(response, fileName,
+                ShortLinkBaseInfoRespDTO.class, baseLinkInfos,
+                ShortLinkBatchCreateFailExcelVO.class, failExcelList);
+    }
+
+    /**
+     * 失败类型枚举值转中文，导出时给用户看
+     *
+     * @param reasonType 失败类型
+     * @return 中文标签
+     */
+    private String failTypeLabel(String reasonType) {
+        if (reasonType == null) {
+            return "系统异常";
+        }
+        return switch (reasonType) {
+            case "PARAM" -> "参数错误";
+            case "WHITELIST" -> "域名白名单拦截";
+            case "DUPLICATE" -> "短码重复";
+            default -> "系统异常";
+        };
     }
 
     /**
